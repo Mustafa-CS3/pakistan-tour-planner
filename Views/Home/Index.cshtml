@@ -1,0 +1,80 @@
+@{
+    ViewData["Title"] = "Pakistan Tour Planner";
+}
+
+<div class="hero-section py-5 mb-4" style="background: linear-gradient(135deg,#1a6b3a 0%,#2d9e5f 50%,#4ab87a 100%); border-radius:16px; color:#fff;">
+    <div class="container text-center">
+        <h1 class="display-4 fw-bold mb-2"><i class="bi bi-mountain me-2"></i>Pakistan Tour Planner</h1>
+        <p class="lead mb-1">Plan your <strong>6-day late June</strong> trip to the mountains of Pakistan</p>
+        <p class="opacity-75 mb-4">Swat Valley &bull; Kaghan &bull; Neelum Valley &bull; Gilgit-Baltistan</p>
+        <a asp-controller="Location" asp-action="Index" class="btn btn-light btn-lg fw-bold px-5">
+            <i class="bi bi-search me-2"></i>Explore Locations
+        </a>
+    </div>
+</div>
+
+<div class="row g-4 mb-5">
+    <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm text-center p-3">
+            <div class="fs-1 text-success mb-2"><i class="bi bi-cloud-sun"></i></div>
+            <h5 class="fw-bold">Weather Filter</h5>
+            <p class="text-muted small">Filter by sunny, cloudy, cold, rainy, or humid conditions for late June.</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm text-center p-3">
+            <div class="fs-1 text-success mb-2"><i class="bi bi-people"></i></div>
+            <h5 class="fw-bold">Crowd Level</h5>
+            <p class="text-muted small">Choose from solitary wilderness to popular tourist spots — your call.</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm text-center p-3">
+            <div class="fs-1 text-success mb-2"><i class="bi bi-car-front"></i></div>
+            <h5 class="fw-bold">Road & Access</h5>
+            <p class="text-muted small">Filter by car-accessible roads, 4x4 required, or foot-only treks.</p>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="card h-100 border-0 shadow-sm text-center p-3">
+            <div class="fs-1 text-success mb-2"><i class="bi bi-geo-alt"></i></div>
+            <h5 class="fw-bold">Distance & Trek</h5>
+            <p class="text-muted small">Drive time from Islamabad, trek difficulty, altitude and more.</p>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm" style="border-left: 4px solid #1a6b3a !important;">
+            <div class="card-body">
+                <h5 class="fw-bold text-success mb-3"><i class="bi bi-lightbulb me-2"></i>Quick Search Ideas</h5>
+                <div class="d-flex flex-wrap gap-2">
+                    <a asp-controller="Location" asp-action="Index" asp-route-WantCold="true" asp-route-CrowdLevel="Solitary" class="btn btn-outline-success btn-sm">Cold &amp; Solitary</a>
+                    <a asp-controller="Location" asp-action="Index" asp-route-LandscapeType="Lake" class="btn btn-outline-success btn-sm">Lakes Only</a>
+                    <a asp-controller="Location" asp-action="Index" asp-route-AccessibleByCar="true" asp-route-CrowdLevel="Low" class="btn btn-outline-success btn-sm">Car-Accessible &amp; Quiet</a>
+                    <a asp-controller="Location" asp-action="Index" asp-route-Province="KPK" asp-route-WantSunny="true" class="btn btn-outline-success btn-sm">Sunny KPK</a>
+                    <a asp-controller="Location" asp-action="Index" asp-route-MaxDistanceKm="300" class="btn btn-outline-success btn-sm">Within 300km</a>
+                    <a asp-controller="Location" asp-action="Index" asp-route-TrekDifficulty="Easy" class="btn btn-outline-success btn-sm">Easy Treks</a>
+                    <a asp-controller="Location" asp-action="Index" asp-route-WantRain="true" asp-route-LandscapeType="Waterfall" class="btn btn-outline-success btn-sm">Waterfalls in Rain</a>
+                    <a asp-controller="Location" asp-action="Index" asp-route-Province="Gilgit-Baltistan" class="btn btn-outline-success btn-sm">Gilgit-Baltistan</a>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-6">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h5 class="fw-bold text-success mb-3"><i class="bi bi-info-circle me-2"></i>June Travel Notes</h5>
+                <ul class="list-unstyled mb-0 small">
+                    <li class="mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Most high-altitude roads open by late June</li>
+                    <li class="mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Peak tourist season — book hotels 1-2 months ahead</li>
+                    <li class="mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Carry warm layers even for sunny valleys</li>
+                    <li class="mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Rivers are high and powerful from snowmelt</li>
+                    <li class="mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Neelum Valley requires NOC permit</li>
+                    <li class="mb-1"><i class="bi bi-check-circle-fill text-success me-2"></i>Fly Islamabad-Gilgit to save 10+ hours of driving</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+</div>

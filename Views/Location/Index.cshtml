@@ -1,0 +1,607 @@
+@model List<PakistanTourPlanner.Models.Location>
+@using PakistanTourPlanner.Models
+@{
+    ViewData["Title"] = "Explore Locations";
+    var filter = ViewBag.Filter as SearchFilter ?? new SearchFilter();
+    var provinces = ViewBag.Provinces as List<string> ?? new List<string>();
+    var landscapes = ViewBag.LandscapeTypes as List<string> ?? new List<string>();
+    var monthWeathers = ViewBag.SelectedMonthWeathers as Dictionary<int, MonthlyWeather>;
+    string[] monthNames = { "", "January", "February", "March", "April", "May", "June",
+                             "July", "August", "September", "October", "November", "December" };
+}
+
+@{
+    // Count active filters for badge
+    int activeFilterCount = 0;
+    if (!string.IsNullOrWhiteSpace(filter.SearchText)) activeFilterCount++;
+    if (filter.Month.HasValue) activeFilterCount++;
+    if (filter.WantSunny == true) activeFilterCount++;
+    if (filter.WantCloudy == true) activeFilterCount++;
+    if (filter.WantCold == true) activeFilterCount++;
+    if (filter.WantRain == true) activeFilterCount++;
+    if (filter.WantHumid == true) activeFilterCount++;
+    if (filter.MinTempC.HasValue) activeFilterCount++;
+    if (filter.MaxTempC.HasValue) activeFilterCount++;
+    if (!string.IsNullOrWhiteSpace(filter.CrowdLevel)) activeFilterCount++;
+    if (!string.IsNullOrWhiteSpace(filter.RoadCondition)) activeFilterCount++;
+    if (filter.AccessibleByCar == true) activeFilterCount++;
+    if (filter.Car4x4Only == true) activeFilterCount++;
+    if (filter.TrekAvailable == true) activeFilterCount++;
+    if (!string.IsNullOrWhiteSpace(filter.TrekDifficulty)) activeFilterCount++;
+    if (filter.MaxDistanceKm.HasValue) activeFilterCount++;
+    if (!string.IsNullOrWhiteSpace(filter.Province)) activeFilterCount++;
+    if (!string.IsNullOrWhiteSpace(filter.LandscapeType)) activeFilterCount++;
+    if (!string.IsNullOrWhiteSpace(filter.BestFor)) activeFilterCount++;
+}
+
+<!-- Mobile Filters Offcanvas -->
+<div class="offcanvas offcanvas-start" tabindex="-1" id="filterOffcanvas" aria-labelledby="filterOffcanvasLabel">
+    <div class="offcanvas-header" style="background:#1a6b3a; color:#fff;">
+        <h6 class="offcanvas-title fw-bold mb-0" id="filterOffcanvasLabel"><i class="bi bi-funnel me-2"></i>Filter Locations</h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+    </div>
+    <div class="offcanvas-body p-3">
+        <form asp-action="Index" method="get" id="filterFormMobile">
+
+            <!-- Text Search -->
+            <div class="mb-3">
+                <label class="form-label small fw-semibold">Search by name / area</label>
+                <div class="input-group input-group-sm">
+                    <input type="text" name="SearchText" value="@filter.SearchText" class="form-control" placeholder="e.g. Kalam, Lake..." />
+                    <button class="btn btn-outline-success" type="submit"><i class="bi bi-search"></i></button>
+                </div>
+            </div>
+
+            <!-- Month Selector -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-calendar3 me-1"></i>Travel Month</label>
+                <select name="Month" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Any month</option>
+                    @for (int mn = 1; mn <= 12; mn++)
+                    {
+                        <option value="@mn" selected="@(filter.Month == mn)">@monthNames[mn]</option>
+                    }
+                </select>
+                @if (filter.Month.HasValue)
+                {
+                    <div class="mt-1 small text-muted"><i class="bi bi-info-circle me-1"></i>Locations with closed roads in @monthNames[filter.Month.Value] are hidden.</div>
+                }
+            </div>
+
+            <!-- Weather Section -->
+            <div class="mb-3">
+                <div class="fw-semibold small text-success mb-2"><i class="bi bi-cloud-sun me-1"></i>Weather in Late June</div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="WantSunny" value="true" id="mchkSunny" @(filter.WantSunny==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchkSunny"><i class="bi bi-sun text-warning me-1"></i>Sunny</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="WantCloudy" value="true" id="mchkCloudy" @(filter.WantCloudy==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchkCloudy"><i class="bi bi-cloud text-secondary me-1"></i>Cloudy</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="WantCold" value="true" id="mchkCold" @(filter.WantCold==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchkCold"><i class="bi bi-thermometer-low text-info me-1"></i>Cold</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="WantRain" value="true" id="mchkRain" @(filter.WantRain==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchkRain"><i class="bi bi-cloud-rain text-primary me-1"></i>Rainy</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="WantHumid" value="true" id="mchkHumid" @(filter.WantHumid==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchkHumid"><i class="bi bi-droplet text-info me-1"></i>Humid</label>
+                </div>
+            </div>
+
+            <!-- Temperature Range -->
+            <div class="mb-3">
+                <div class="fw-semibold small text-success mb-2"><i class="bi bi-thermometer me-1"></i>Temperature (°C)</div>
+                <div class="row g-1">
+                    <div class="col-6">
+                        <input type="number" name="MinTempC" value="@filter.MinTempC" class="form-control form-control-sm" placeholder="Min" min="-10" max="40" onchange="this.form.submit()">
+                    </div>
+                    <div class="col-6">
+                        <input type="number" name="MaxTempC" value="@filter.MaxTempC" class="form-control form-control-sm" placeholder="Max" min="-10" max="40" onchange="this.form.submit()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Crowd Level -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-people me-1"></i>Crowd Level</label>
+                <select name="CrowdLevel" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Any crowd</option>
+                    @foreach (var c in new[]{"Solitary","Low","Moderate","High","Very High"})
+                    {
+                        <option value="@c" selected="@(filter.CrowdLevel==c)">@c</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Access & Road -->
+            <div class="mb-3">
+                <div class="fw-semibold small text-success mb-2"><i class="bi bi-car-front me-1"></i>Access &amp; Road</div>
+                <select name="RoadCondition" class="form-select form-select-sm mb-2" onchange="this.form.submit()">
+                    <option value="">Any road</option>
+                    @foreach (var r in new[]{"Excellent","Good","Fair","Rough","Off-Road"})
+                    {
+                        <option value="@r" selected="@(filter.RoadCondition==r)">@r</option>
+                    }
+                </select>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="AccessibleByCar" value="true" id="mchkCar" @(filter.AccessibleByCar==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchkCar">Car accessible</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="Car4x4Only" value="true" id="mchk4x4" @(filter.Car4x4Only==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchk4x4">4x4 / Jeep only</label>
+                </div>
+                <div class="form-check">
+                    <input class="form-check-input" type="checkbox" name="TrekAvailable" value="true" id="mchkTrek" @(filter.TrekAvailable==true?"checked":"") onchange="this.form.submit()">
+                    <label class="form-check-label small" for="mchkTrek">Trekking available</label>
+                </div>
+            </div>
+
+            <!-- Trek Difficulty -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-person-walking me-1"></i>Trek Difficulty</label>
+                <select name="TrekDifficulty" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Any difficulty</option>
+                    @foreach (var d in new[]{"Easy","Moderate","Hard","Expert"})
+                    {
+                        <option value="@d" selected="@(filter.TrekDifficulty==d)">@d</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Distance -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-signpost me-1"></i>Max Distance from ISB</label>
+                <select name="MaxDistanceKm" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Any distance</option>
+                    @foreach (var d in new[]{200,300,400,500,700,1000})
+                    {
+                        <option value="@d" selected="@(filter.MaxDistanceKm==d)">Within @d km</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Province -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-geo me-1"></i>Province / Region</label>
+                <select name="Province" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All provinces</option>
+                    @foreach (var p in provinces)
+                    {
+                        <option value="@p" selected="@(filter.Province==p)">@p</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Landscape -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-image me-1"></i>Landscape Type</label>
+                <select name="LandscapeType" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">All types</option>
+                    @foreach (var l in landscapes)
+                    {
+                        <option value="@l" selected="@(filter.LandscapeType==l)">@l</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Best For -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-star me-1"></i>Best For</label>
+                <select name="BestFor" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="">Anyone</option>
+                    @foreach (var b in new[]{"Solo","Couples","Families","Adventure","Photography"})
+                    {
+                        <option value="@b" selected="@(filter.BestFor==b)">@b</option>
+                    }
+                </select>
+            </div>
+
+            <!-- Sort -->
+            <div class="mb-3">
+                <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-sort-down me-1"></i>Sort By</label>
+                <select name="SortBy" class="form-select form-select-sm" onchange="this.form.submit()">
+                    <option value="Distance" selected="@(filter.SortBy=="Distance")">Distance (nearest first)</option>
+                    <option value="Temperature" selected="@(filter.SortBy=="Temperature")">Temperature (coldest first)</option>
+                    <option value="Altitude" selected="@(filter.SortBy=="Altitude")">Altitude (highest first)</option>
+                    <option value="Name" selected="@(filter.SortBy=="Name")">Name A-Z</option>
+                    <option value="Crowd" selected="@(filter.SortBy=="Crowd")">Crowd (quietest first)</option>
+                </select>
+            </div>
+
+            <a asp-action="Index" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-x-circle me-1"></i>Clear All Filters</a>
+        </form>
+    </div>
+</div>
+
+<!-- Mobile floating Filters button -->
+<div class="d-md-none" style="position:fixed; bottom:24px; right:20px; z-index:1045;">
+    <button class="btn btn-success shadow-lg d-flex align-items-center gap-2 px-4 py-2 fw-semibold"
+            data-bs-toggle="offcanvas" data-bs-target="#filterOffcanvas" style="border-radius:50px; font-size:.95rem;">
+        <i class="bi bi-funnel-fill"></i>Filters
+        @if (activeFilterCount > 0)
+        {
+            <span class="badge rounded-pill bg-white text-success active-filter-count" style="font-size:.75rem;">@activeFilterCount</span>
+        }
+    </button>
+</div>
+
+<div class="row g-0 mt-3">
+    <!-- FILTER SIDEBAR (desktop only) -->
+    <div class="col-md-3 pe-3 d-none d-md-block">
+        <div class="card border-0 shadow-sm sticky-top" style="top:16px;">
+            <div class="card-header" style="background:#1a6b3a; color:#fff;">
+                <h6 class="mb-0 fw-bold"><i class="bi bi-funnel me-2"></i>Filter Locations</h6>
+            </div>
+            <div class="card-body p-3">
+                <form asp-action="Index" method="get" id="filterForm">
+
+                    <!-- Text Search -->
+                    <div class="mb-3">
+                        <label class="form-label small fw-semibold">Search by name / area</label>
+                        <div class="input-group input-group-sm">
+                            <input type="text" name="SearchText" value="@filter.SearchText" class="form-control" placeholder="e.g. Kalam, Lake..." />
+                            <button class="btn btn-outline-success" type="submit"><i class="bi bi-search"></i></button>
+                        </div>
+                    </div>
+
+                    <!-- Month Selector -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-calendar3 me-1"></i>Travel Month</label>
+                        <select name="Month" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Any month</option>
+                            @for (int mn = 1; mn <= 12; mn++)
+                            {
+                                <option value="@mn" selected="@(filter.Month == mn)">@monthNames[mn]</option>
+                            }
+                        </select>
+                        @if (filter.Month.HasValue)
+                        {
+                            <div class="mt-1 small text-muted"><i class="bi bi-info-circle me-1"></i>Locations with closed roads in @monthNames[filter.Month.Value] are hidden.</div>
+                        }
+                    </div>
+
+                    <!-- Weather Section -->
+                    <div class="mb-3">
+                        <div class="fw-semibold small text-success mb-2"><i class="bi bi-cloud-sun me-1"></i>Weather in Late June</div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="WantSunny" value="true" id="chkSunny" @(filter.WantSunny==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chkSunny"><i class="bi bi-sun text-warning me-1"></i>Sunny</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="WantCloudy" value="true" id="chkCloudy" @(filter.WantCloudy==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chkCloudy"><i class="bi bi-cloud text-secondary me-1"></i>Cloudy</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="WantCold" value="true" id="chkCold" @(filter.WantCold==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chkCold"><i class="bi bi-thermometer-low text-info me-1"></i>Cold</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="WantRain" value="true" id="chkRain" @(filter.WantRain==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chkRain"><i class="bi bi-cloud-rain text-primary me-1"></i>Rainy</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="WantHumid" value="true" id="chkHumid" @(filter.WantHumid==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chkHumid"><i class="bi bi-droplet text-info me-1"></i>Humid</label>
+                        </div>
+                    </div>
+
+                    <!-- Temperature Range -->
+                    <div class="mb-3">
+                        <div class="fw-semibold small text-success mb-2"><i class="bi bi-thermometer me-1"></i>Temperature (°C)</div>
+                        <div class="row g-1">
+                            <div class="col-6">
+                                <input type="number" name="MinTempC" value="@filter.MinTempC" class="form-control form-control-sm" placeholder="Min" min="-10" max="40" onchange="this.form.submit()">
+                            </div>
+                            <div class="col-6">
+                                <input type="number" name="MaxTempC" value="@filter.MaxTempC" class="form-control form-control-sm" placeholder="Max" min="-10" max="40" onchange="this.form.submit()">
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Crowd Level -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-people me-1"></i>Crowd Level</label>
+                        <select name="CrowdLevel" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Any crowd</option>
+                            @foreach (var c in new[]{"Solitary","Low","Moderate","High","Very High"})
+                            {
+                                <option value="@c" selected="@(filter.CrowdLevel==c)">@c</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Access & Road -->
+                    <div class="mb-3">
+                        <div class="fw-semibold small text-success mb-2"><i class="bi bi-car-front me-1"></i>Access &amp; Road</div>
+                        <select name="RoadCondition" class="form-select form-select-sm mb-2" onchange="this.form.submit()">
+                            <option value="">Any road</option>
+                            @foreach (var r in new[]{"Excellent","Good","Fair","Rough","Off-Road"})
+                            {
+                                <option value="@r" selected="@(filter.RoadCondition==r)">@r</option>
+                            }
+                        </select>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="AccessibleByCar" value="true" id="chkCar" @(filter.AccessibleByCar==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chkCar">Car accessible</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="Car4x4Only" value="true" id="chk4x4" @(filter.Car4x4Only==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chk4x4">4x4 / Jeep only</label>
+                        </div>
+                        <div class="form-check">
+                            <input class="form-check-input" type="checkbox" name="TrekAvailable" value="true" id="chkTrek" @(filter.TrekAvailable==true?"checked":"") onchange="this.form.submit()">
+                            <label class="form-check-label small" for="chkTrek">Trekking available</label>
+                        </div>
+                    </div>
+
+                    <!-- Trek Difficulty -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-person-walking me-1"></i>Trek Difficulty</label>
+                        <select name="TrekDifficulty" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Any difficulty</option>
+                            @foreach (var d in new[]{"Easy","Moderate","Hard","Expert"})
+                            {
+                                <option value="@d" selected="@(filter.TrekDifficulty==d)">@d</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Distance -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-signpost me-1"></i>Max Distance from ISB</label>
+                        <select name="MaxDistanceKm" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Any distance</option>
+                            @foreach (var d in new[]{200,300,400,500,700,1000})
+                            {
+                                <option value="@d" selected="@(filter.MaxDistanceKm==d)">Within @d km</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Province -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-geo me-1"></i>Province / Region</label>
+                        <select name="Province" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">All provinces</option>
+                            @foreach (var p in provinces)
+                            {
+                                <option value="@p" selected="@(filter.Province==p)">@p</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Landscape -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-image me-1"></i>Landscape Type</label>
+                        <select name="LandscapeType" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">All types</option>
+                            @foreach (var l in landscapes)
+                            {
+                                <option value="@l" selected="@(filter.LandscapeType==l)">@l</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Best For -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-star me-1"></i>Best For</label>
+                        <select name="BestFor" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="">Anyone</option>
+                            @foreach (var b in new[]{"Solo","Couples","Families","Adventure","Photography"})
+                            {
+                                <option value="@b" selected="@(filter.BestFor==b)">@b</option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- Sort -->
+                    <div class="mb-3">
+                        <label class="fw-semibold small text-success mb-1 d-block"><i class="bi bi-sort-down me-1"></i>Sort By</label>
+                        <select name="SortBy" class="form-select form-select-sm" onchange="this.form.submit()">
+                            <option value="Distance" selected="@(filter.SortBy=="Distance")">Distance (nearest first)</option>
+                            <option value="Temperature" selected="@(filter.SortBy=="Temperature")">Temperature (coldest first)</option>
+                            <option value="Altitude" selected="@(filter.SortBy=="Altitude")">Altitude (highest first)</option>
+                            <option value="Name" selected="@(filter.SortBy=="Name")">Name A-Z</option>
+                            <option value="Crowd" selected="@(filter.SortBy=="Crowd")">Crowd (quietest first)</option>
+                        </select>
+                    </div>
+
+                    <a asp-action="Index" class="btn btn-outline-danger btn-sm w-100"><i class="bi bi-x-circle me-1"></i>Clear All Filters</a>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- RESULTS -->
+    <div class="col-md-9">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h5 class="fw-bold mb-0">
+                <span class="badge" style="background:#1a6b3a;">@ViewBag.TotalCount</span>
+                location@(ViewBag.TotalCount != 1 ? "s" : "") found
+            </h5>
+            <span class="text-muted small">
+                @if (filter.Month.HasValue)
+                {
+                    <span class="badge" style="background:#e8f5e9; color:#1a6b3a;"><i class="bi bi-calendar3 me-1"></i>@monthNames[filter.Month.Value]</span>
+                }
+                else
+                {
+                    <text>Late June 2026</text>
+                }
+                &bull; All distances from Islamabad
+            </span>
+        </div>
+
+        @if (!Model.Any())
+        {
+            <div class="text-center py-5">
+                <div class="fs-1 mb-3">🏔️</div>
+                <h5 class="text-muted">No locations match your filters</h5>
+                <p class="text-muted">Try removing some filters to see more results.</p>
+                <a asp-action="Index" class="btn btn-outline-success">Clear Filters</a>
+            </div>
+        }
+
+        <div class="row g-3">
+            @foreach (var loc in Model)
+            {
+                <div class="col-md-6 col-xl-4">
+                    <div class="card h-100 border-0 shadow-sm location-card" style="transition:transform 0.15s; cursor:pointer;" onclick="window.location='@Url.Action("Detail","Location",new{id=loc.Id})'">
+                        <!-- Cover image -->
+                        @{
+                            var cover = loc.Images.FirstOrDefault(i => i.IsCover);
+                        }
+                        @if (cover != null)
+                        {
+                            <img src="@cover.Url" alt="@cover.Caption" loading="lazy"
+                                 style="width:100%; height:160px; object-fit:cover; border-radius:8px 8px 0 0;"
+                                 onerror="this.style.display='none'; this.nextElementSibling.style.display='flex';" />
+                            <div style="display:none; height:160px; background:linear-gradient(135deg,#1a6b3a,#4ab87a); border-radius:8px 8px 0 0; align-items:center; justify-content:center;">
+                                <i class="bi bi-mountain text-white" style="font-size:2.5rem;"></i>
+                            </div>
+                        }
+                        else
+                        {
+                            <div style="height:160px; background:linear-gradient(135deg,#1a6b3a,#4ab87a); border-radius:8px 8px 0 0; display:flex; align-items:center; justify-content:center;">
+                                <i class="bi bi-mountain text-white" style="font-size:2.5rem;"></i>
+                            </div>
+                        }
+                        <!-- Color band by province -->
+                        <div style="height:4px; background:@(loc.Province=="KPK"?"#1a6b3a":loc.Province=="Gilgit-Baltistan"?"#1565c0":loc.Province=="Azad Kashmir"?"#7b1fa2":"#e65100");"></div>
+                        <div class="card-body pb-2">
+                            @{
+                                MonthlyWeather? mw = null;
+                                monthWeathers?.TryGetValue(loc.Id, out mw);
+                            }
+                            <div class="d-flex justify-content-between align-items-start mb-1">
+                                <h6 class="fw-bold mb-0 text-dark" style="font-size:.95rem;">@loc.Name</h6>
+                                <div class="d-flex gap-1 flex-wrap justify-content-end">
+                                    <span class="badge rounded-pill ms-1" style="background:#e8f5e9; color:#1a6b3a; font-size:.7rem; white-space:nowrap;">@loc.Province</span>
+                                    @if (mw != null && !mw.RoadOpen)
+                                    {
+                                        <span class="badge rounded-pill" style="background:#dc3545; color:#fff; font-size:.7rem;"><i class="bi bi-x-circle me-1"></i>Road Closed</span>
+                                    }
+                                </div>
+                            </div>
+                            <div class="text-muted small mb-2">@loc.Region &bull; @loc.LandscapeType</div>
+                            <p class="small text-muted mb-2" style="line-height:1.4; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical;">@loc.Description</p>
+
+                            <!-- Key stats row -->
+                            <div class="row g-1 mb-2 text-center">
+                                <div class="col-4">
+                                    <div class="rounded p-1" style="background:#f1f8f4;">
+                                        <div class="small fw-bold text-success">@loc.DistanceFromIslamabadKm km</div>
+                                        <div style="font-size:.65rem; color:#777;">from ISB</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="rounded p-1" style="background:#f1f8f4;">
+                                        <div class="small fw-bold text-success">@(mw != null ? $"{mw.AvgTempC}°C" : $"{loc.AvgTemperatureJune}°C")</div>
+                                        <div style="font-size:.65rem; color:#777;">@(mw != null ? mw.MonthName : "avg June") temp</div>
+                                    </div>
+                                </div>
+                                <div class="col-4">
+                                    <div class="rounded p-1" style="background:#f1f8f4;">
+                                        <div class="small fw-bold text-success">@((int)loc.Altitude)m</div>
+                                        <div style="font-size:.65rem; color:#777;">altitude</div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @if (mw != null)
+                            {
+                                <!-- Monthly weather info -->
+                                <div class="mb-2">
+                                    <div class="small text-muted mb-1" style="font-size:.72rem;">@mw.WeatherDescription</div>
+                                    <div class="d-flex flex-wrap gap-1">
+                                        @if (mw.IsSunny)  { <span class="badge" style="background:#fff3cd; color:#856404; font-size:.65rem;"><i class="bi bi-sun-fill me-1"></i>Sunny</span> }
+                                        @if (mw.IsCloudy) { <span class="badge" style="background:#e2e3e5; color:#41464b; font-size:.65rem;"><i class="bi bi-cloud-fill me-1"></i>Cloudy</span> }
+                                        @if (mw.IsCold)   { <span class="badge" style="background:#cff4fc; color:#055160; font-size:.65rem;"><i class="bi bi-snow me-1"></i>Cold</span> }
+                                        @if (mw.HasRain)  { <span class="badge" style="background:#cfe2ff; color:#084298; font-size:.65rem;"><i class="bi bi-cloud-rain-fill me-1"></i>Rain</span> }
+                                    </div>
+                                </div>
+                                <!-- Crowd & rating row -->
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        @{
+                                            var mwCrowdIcon = mw.CrowdLevel switch {
+                                                "Solitary" => "bi-person",
+                                                "Low" => "bi-person-fill",
+                                                "Moderate" => "bi-people",
+                                                "High" => "bi-people-fill",
+                                                "Very High" => "bi-person-lines-fill",
+                                                _ => "bi-people"
+                                            };
+                                        }
+                                        <small class="text-muted"><i class="bi @mwCrowdIcon me-1"></i>@mw.CrowdLevel</small>
+                                    </div>
+                                    <div>
+                                        @for (int s = 1; s <= 5; s++)
+                                        {
+                                            <i class="bi @(s <= mw.RecommendedRating ? "bi-star-fill" : "bi-star")" style="color:#ffc107; font-size:.75rem;"></i>
+                                        }
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <!-- Default June badges -->
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    @if (loc.IsSunnyInJune) { <span class="badge" style="background:#fff3cd; color:#856404; font-size:.65rem;"><i class="bi bi-sun-fill me-1"></i>Sunny</span> }
+                                    @if (loc.IsCloudyInJune) { <span class="badge" style="background:#e2e3e5; color:#41464b; font-size:.65rem;"><i class="bi bi-cloud-fill me-1"></i>Cloudy</span> }
+                                    @if (loc.IsCold) { <span class="badge" style="background:#cff4fc; color:#055160; font-size:.65rem;"><i class="bi bi-snow me-1"></i>Cold</span> }
+                                    @if (loc.HasRainInJune) { <span class="badge" style="background:#cfe2ff; color:#084298; font-size:.65rem;"><i class="bi bi-cloud-rain-fill me-1"></i>Rain</span> }
+                                </div>
+
+                                <!-- Road & Crowd -->
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        @{
+                                            var roadColor = loc.RoadCondition switch {
+                                                "Excellent" => "#198754",
+                                                "Good" => "#20c997",
+                                                "Fair" => "#fd7e14",
+                                                "Rough" => "#dc3545",
+                                                "Off-Road" => "#6f42c1",
+                                                _ => "#6c757d"
+                                            };
+                                        }
+                                        <span class="badge" style="background:@roadColor; font-size:.65rem;"><i class="bi bi-car-front-fill me-1"></i>@loc.RoadCondition</span>
+                                    </div>
+                                    <div>
+                                        @{
+                                            var crowdIcon = loc.CrowdLevel switch {
+                                                "Solitary" => "bi-person",
+                                                "Low" => "bi-person-fill",
+                                                "Moderate" => "bi-people",
+                                                "High" => "bi-people-fill",
+                                                "Very High" => "bi-person-lines-fill",
+                                                _ => "bi-people"
+                                            };
+                                        }
+                                        <small class="text-muted"><i class="bi @crowdIcon me-1"></i>@loc.CrowdLevel</small>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="card-footer bg-transparent border-top-0 pt-0 pb-2 px-3">
+                            <a asp-action="Detail" asp-route-id="@loc.Id" class="btn btn-sm w-100" style="background:#1a6b3a; color:#fff;">
+                                <i class="bi bi-eye me-1"></i>View Details
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+<style>
+    .location-card:hover { transform: translateY(-3px); box-shadow: 0 8px 20px rgba(0,0,0,.12) !important; }
+</style>

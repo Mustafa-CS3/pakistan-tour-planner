@@ -1,0 +1,665 @@
+@model PakistanTourPlanner.Models.Location
+@using PakistanTourPlanner.Models
+@{
+    ViewData["Title"] = Model.Name;
+    var provinceColor = Model.Province switch {
+        "KPK" => "#1a6b3a",
+        "Gilgit-Baltistan" => "#1565c0",
+        "Azad Kashmir" => "#7b1fa2",
+        _ => "#e65100"
+    };
+    var allImages    = Model.Images.OrderBy(i => i.SortOrder).ToList();
+    var cover        = allImages.FirstOrDefault(i => i.IsCover) ?? allImages.FirstOrDefault();
+    var categories   = allImages.Select(i => i.Category).Distinct().OrderBy(c => c).ToList();
+    var catOrder     = new[] { "Landscape", "Weather", "Road", "Trek", "Hotel", "Market" };
+    categories       = catOrder.Where(categories.Contains).Concat(categories.Except(catOrder)).ToList();
+
+    int highlightMonth = ViewBag.HighlightMonth is int hm ? hm : DateTime.Now.Month;
+    var monthlyWeathers = Model.MonthlyWeathers.OrderBy(m => m.Month).ToList();
+    var highlightedMw   = monthlyWeathers.FirstOrDefault(m => m.Month == highlightMonth);
+}
+
+<div class="mt-3 mb-2">
+    <a asp-action="Index" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>Back to Results
+    </a>
+</div>
+
+<!-- ── HEADER ──────────────────────────────────────────────────────────── -->
+<div class="card border-0 shadow-sm mb-4" style="border-left:6px solid @provinceColor !important;">
+    <div class="card-body p-4">
+        <div class="d-flex justify-content-between align-items-start flex-wrap gap-2">
+            <div>
+                <h2 class="fw-bold mb-1">@Model.Name</h2>
+                <div class="text-muted mb-2">
+                    <i class="bi bi-geo-alt-fill me-1" style="color:@provinceColor;"></i>
+                    @Model.Region &bull; @Model.Province
+                    &nbsp;&bull;&nbsp;
+                    <i class="bi bi-building me-1"></i>Nearest city: <strong>@Model.NearestCity</strong>
+                </div>
+                <p class="mb-0 text-secondary">@Model.Description</p>
+            </div>
+            <div class="text-center px-3 py-2 rounded" style="background:@provinceColor; color:#fff; min-width:90px;">
+                <div class="fw-bold fs-4">@Model.AvgTemperatureJune°C</div>
+                <div style="font-size:.7rem; opacity:.85;">avg June temp</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ── IMAGE GALLERY ────────────────────────────────────────────────────── -->
+@if (allImages.Any())
+{
+    <div class="card border-0 shadow-sm mb-4">
+        <div class="card-header fw-bold d-flex align-items-center justify-content-between" style="background:#e8f5e9; color:#1a6b3a; border:none;">
+            <span><i class="bi bi-images me-2"></i>Photo Gallery</span>
+            <small class="text-muted fw-normal">@allImages.Count photos</small>
+        </div>
+        <div class="card-body p-3">
+
+            <!-- Category Filter Tabs -->
+            <ul class="nav nav-pills mb-3 gap-1 flex-wrap" id="galleryTabs">
+                <li class="nav-item">
+                    <a class="nav-link active py-1 px-3" href="#" data-cat="all" style="background:#1a6b3a; font-size:.82rem;">
+                        <i class="bi bi-grid-fill me-1"></i>All (@allImages.Count)
+                    </a>
+                </li>
+                @foreach (var cat in categories)
+                {
+                    var catIcon = cat switch {
+                        "Landscape" => "bi-mountain",
+                        "Weather"   => "bi-cloud-sun",
+                        "Road"      => "bi-car-front",
+                        "Trek"      => "bi-person-walking",
+                        "Hotel"     => "bi-house",
+                        "Market"    => "bi-shop",
+                        _           => "bi-image"
+                    };
+                    var catCount = allImages.Count(i => i.Category == cat);
+                    <li class="nav-item">
+                        <a class="nav-link py-1 px-3 text-dark" href="#" data-cat="@cat" style="background:#f0f0f0; font-size:.82rem;">
+                            <i class="bi @catIcon me-1"></i>@cat (@catCount)
+                        </a>
+                    </li>
+                }
+            </ul>
+
+            <!-- Main Carousel -->
+            <div id="mainCarousel" class="carousel slide mb-3" data-bs-ride="false">
+                <div class="carousel-inner" style="border-radius:10px; overflow:hidden; background:#1a1a1a;">
+                    @for (int i = 0; i < allImages.Count; i++)
+                    {
+                        var img = allImages[i];
+                        <div class="carousel-item @(i == 0 ? "active" : "")" data-cat="@img.Category" data-index="@i">
+                            <img src="@img.Url" class="d-block w-100" alt="@img.Caption"
+                                 loading="@(i < 3 ? "eager" : "lazy")"
+                                 style="height:clamp(200px, 45vw, 420px); object-fit:cover;"
+                                 onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=900&q=80&fit=crop';" />
+                            <div class="carousel-caption d-block" style="background:rgba(0,0,0,.55); border-radius:6px; padding:6px 12px; bottom:10px; left:10px; right:10px; text-align:left;">
+                                <div class="d-flex align-items-center gap-2">
+                                    @{
+                                        var badgeColor = img.Category switch {
+                                            "Landscape" => "#1a6b3a",
+                                            "Weather"   => "#0d6efd",
+                                            "Road"      => "#fd7e14",
+                                            "Trek"      => "#6f42c1",
+                                            "Hotel"     => "#dc3545",
+                                            "Market"    => "#20c997",
+                                            _           => "#6c757d"
+                                        };
+                                    }
+                                    <span class="badge" style="background:@badgeColor; font-size:.7rem;">@img.Category</span>
+                                    <small>@img.Caption</small>
+                                </div>
+                            </div>
+                        </div>
+                    }
+                </div>
+                <button class="carousel-control-prev" type="button" data-bs-target="#mainCarousel" data-bs-slide="prev">
+                    <span class="carousel-control-prev-icon"></span>
+                </button>
+                <button class="carousel-control-next" type="button" data-bs-target="#mainCarousel" data-bs-slide="next">
+                    <span class="carousel-control-next-icon"></span>
+                </button>
+            </div>
+
+            <!-- Thumbnail Strip -->
+            <div class="d-flex gap-2 overflow-auto pb-1" id="thumbStrip" style="scrollbar-width:thin;">
+                @for (int i = 0; i < allImages.Count; i++)
+                {
+                    var img = allImages[i];
+                    <div class="thumb-item flex-shrink-0" data-index="@i" data-cat="@img.Category"
+                         style="cursor:pointer; border-radius:6px; overflow:hidden; border:2px solid @(i==0?"#1a6b3a":"transparent"); transition:border-color .15s;"
+                         onclick="goToSlide(@i)">
+                        <img src="@img.Url" alt="@img.Caption" loading="lazy"
+                             style="width:90px; height:60px; object-fit:cover; display:block;"
+                             onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=200&q=60&fit=crop';" />
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── MAIN CONTENT ROW ─────────────────────────────────────────────────── -->
+<div class="row g-4">
+    <!-- Left column -->
+    <div class="col-md-7">
+
+        <!-- Travel Info -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header fw-bold" style="background:#e8f5e9; color:#1a6b3a; border:none;">
+                <i class="bi bi-compass me-2"></i>Travel Information
+            </div>
+            <div class="card-body">
+                <div class="row g-3">
+                    <div class="col-sm-6">
+                        <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:#f8f9fa;">
+                            <div class="fs-3 text-success"><i class="bi bi-signpost-2"></i></div>
+                            <div>
+                                <div class="fw-bold fs-5">@Model.DistanceFromIslamabadKm km</div>
+                                <div class="text-muted small">Distance from Islamabad</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:#f8f9fa;">
+                            <div class="fs-3 text-success"><i class="bi bi-car-front"></i></div>
+                            <div>
+                                <div class="fw-bold">@Model.DriveTimeFromIslamabad</div>
+                                <div class="text-muted small">Drive time from ISB</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:#f8f9fa;">
+                            <div class="fs-3 text-success"><i class="bi bi-arrow-up-circle"></i></div>
+                            <div>
+                                <div class="fw-bold fs-5">@((int)Model.Altitude) m</div>
+                                <div class="text-muted small">Altitude above sea level</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-sm-6">
+                        <div class="d-flex align-items-center gap-3 p-3 rounded" style="background:#f8f9fa;">
+                            <div class="fs-3 text-success"><i class="bi bi-person-walking"></i></div>
+                            <div>
+                                <div class="fw-bold">@(string.IsNullOrEmpty(Model.TrekDurationHours) ? "N/A" : Model.TrekDurationHours)</div>
+                                <div class="text-muted small">Trek / walk duration</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 pt-2 border-top">
+                    <div class="fw-semibold small mb-2 text-muted">ACCESS TYPES</div>
+                    <div class="d-flex flex-wrap gap-2">
+                        @if (Model.AccessibleByCar)    { <span class="badge bg-success px-3 py-2"><i class="bi bi-car-front-fill me-1"></i>Regular Car</span> }
+                        @if (Model.Accessible4x4Only)  { <span class="badge bg-warning text-dark px-3 py-2"><i class="bi bi-truck-front-fill me-1"></i>4x4 / Jeep Required</span> }
+                        @if (Model.AccessibleByBike)   { <span class="badge bg-info text-dark px-3 py-2"><i class="bi bi-bicycle me-1"></i>Motorbike</span> }
+                        @if (Model.AccessibleOnFoot)   { <span class="badge bg-secondary px-3 py-2"><i class="bi bi-person-walking me-1"></i>On Foot / Trek</span> }
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Trek Details -->
+        @if (!string.IsNullOrEmpty(Model.TrekDifficulty))
+        {
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header fw-bold" style="background:#e8f5e9; color:#1a6b3a; border:none;">
+                    <i class="bi bi-person-walking me-2"></i>Trekking Details
+                </div>
+                <div class="card-body">
+                    <div class="row g-3 align-items-center">
+                        <div class="col-sm-4 text-center">
+                            @{
+                                var diffColor = Model.TrekDifficulty switch {
+                                    "Easy"     => "#198754",
+                                    "Moderate" => "#fd7e14",
+                                    "Hard"     => "#dc3545",
+                                    "Expert"   => "#6f42c1",
+                                    _          => "#6c757d"
+                                };
+                            }
+                            <div class="rounded-circle d-inline-flex align-items-center justify-content-center fw-bold"
+                                 style="width:70px;height:70px;background:@diffColor;color:#fff;font-size:.9rem;">
+                                @Model.TrekDifficulty
+                            </div>
+                            <div class="small text-muted mt-1">Difficulty</div>
+                        </div>
+                        <div class="col-sm-8">
+                            <ul class="list-unstyled mb-0">
+                                <li class="mb-2"><i class="bi bi-clock text-success me-2"></i><strong>Duration:</strong> @Model.TrekDurationHours</li>
+                                <li class="mb-2"><i class="bi bi-arrow-up text-success me-2"></i><strong>Altitude:</strong> ~@((int)Model.Altitude) m</li>
+                                <li><i class="bi bi-geo text-success me-2"></i><strong>Base:</strong> @Model.NearestCity</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- June Tips -->
+        <div class="card border-0 shadow-sm mb-4" style="border-left:4px solid #ff9800 !important;">
+            <div class="card-header fw-bold" style="background:#fff8e1; color:#e65100; border:none;">
+                <i class="bi bi-lightbulb-fill me-2"></i>Tips for Late June Visit
+            </div>
+            <div class="card-body">
+                <p class="mb-0">@Model.TipsForJune</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right column -->
+    <div class="col-md-5">
+
+        <!-- ── SELECTED MONTH HIGHLIGHT ─────────────────────────────────── -->
+        @if (highlightedMw != null)
+        {
+            <div class="card border-0 shadow-sm mb-4" style="border:2px solid #1a6b3a !important;">
+                <div class="card-header fw-bold d-flex align-items-center gap-2" style="background:#1a6b3a; color:#fff; border:none;">
+                    <i class="bi bi-calendar3-event"></i>
+                    <span>@highlightedMw.MonthName — Monthly Conditions</span>
+                    <span class="ms-auto badge" style="background:rgba(255,255,255,.2);">
+                        @for (int s = 1; s <= 5; s++) {
+                            <i class="bi @(s <= highlightedMw.RecommendedRating ? "bi-star-fill" : "bi-star")" style="color:#ffc107;"></i>
+                        }
+                    </span>
+                </div>
+                <div class="card-body">
+                    <div class="text-center mb-3">
+                        <span class="display-6 fw-bold" style="color:#1a6b3a;">@highlightedMw.AvgTempC°C</span>
+                        <div class="text-muted small">Average temperature in @highlightedMw.MonthName</div>
+                    </div>
+                    <div class="alert mb-3 py-2" style="background:#e8f5e9; color:#1a6b3a; border:none;">
+                        <i class="bi bi-chat-quote me-2"></i><em>@highlightedMw.MonthNote</em>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 mb-3">
+                        @if (highlightedMw.IsSunny)  { <span class="badge px-3 py-2" style="background:#fff3cd; color:#856404;"><i class="bi bi-sun-fill me-1"></i>Sunny</span> }
+                        @if (highlightedMw.IsCloudy) { <span class="badge px-3 py-2" style="background:#e2e3e5; color:#41464b;"><i class="bi bi-cloud-fill me-1"></i>Cloudy</span> }
+                        @if (highlightedMw.IsCold)   { <span class="badge px-3 py-2" style="background:#cff4fc; color:#055160;"><i class="bi bi-snow me-1"></i>Cold</span> }
+                        @if (highlightedMw.HasRain)  { <span class="badge px-3 py-2" style="background:#cfe2ff; color:#084298;"><i class="bi bi-cloud-rain-fill me-1"></i>Rain</span> }
+                        @if (highlightedMw.IsHumid)  { <span class="badge px-3 py-2" style="background:#d1ecf1; color:#0c5460;"><i class="bi bi-droplet-fill me-1"></i>Humid</span> }
+                    </div>
+                    <div class="row g-2 text-center">
+                        <div class="col-6">
+                            <div class="rounded p-2" style="background:#f8f9fa;">
+                                <div class="small fw-bold">@highlightedMw.CrowdLevel</div>
+                                <div style="font-size:.7rem; color:#777;"><i class="bi bi-people me-1"></i>Crowd Level</div>
+                            </div>
+                        </div>
+                        <div class="col-6">
+                            <div class="rounded p-2" style="background:@(highlightedMw.RoadOpen ? "#d4edda" : "#f8d7da");">
+                                <div class="small fw-bold" style="color:@(highlightedMw.RoadOpen ? "#155724" : "#721c24");">
+                                    @(highlightedMw.RoadOpen ? "Open" : "Closed")
+                                </div>
+                                <div style="font-size:.7rem; color:#777;"><i class="bi bi-car-front me-1"></i>Road Status</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <!-- Weather Card -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header fw-bold" style="background:#e8f5e9; color:#1a6b3a; border:none;">
+                <i class="bi bi-cloud-sun me-2"></i>Weather in Late June
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <span class="display-6">@Model.AvgTemperatureJune°C</span>
+                    <div class="text-muted small">Average temperature</div>
+                </div>
+                <div class="row g-2 text-center mb-3">
+                    @{
+                        void WeatherBadge(bool active, string icon, string label, string bg, string fg) {
+                            <div class="col-6">
+                                <div class="rounded p-2" style="background:@(active?bg:"#f8f9fa"); opacity:@(active?1:0.3);">
+                                    <i class="bi @icon" style="color:@fg; font-size:1.3rem;"></i>
+                                    <div class="small mt-1" style="color:@(active?fg:"#aaa");">@label</div>
+                                </div>
+                            </div>
+                        }
+                    }
+                    @{ WeatherBadge(Model.IsSunnyInJune,  "bi-sun-fill",        "Sunny",  "#fff3cd", "#856404"); }
+                    @{ WeatherBadge(Model.IsCloudyInJune, "bi-cloud-fill",      "Cloudy", "#e2e3e5", "#41464b"); }
+                    @{ WeatherBadge(Model.IsCold,         "bi-snow",            "Cold",   "#cff4fc", "#055160"); }
+                    @{ WeatherBadge(Model.HasRainInJune,  "bi-cloud-rain-fill", "Rain",   "#cfe2ff", "#084298"); }
+                    @{ WeatherBadge(Model.IsHumid,        "bi-droplet-fill",    "Humid",  "#d1ecf1", "#0c5460"); }
+                </div>
+                <div class="text-center">
+                    <span class="badge px-3 py-2 fs-6" style="background:#1a6b3a; color:#fff;">@Model.WeatherType</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Location Details -->
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header fw-bold" style="background:#e8f5e9; color:#1a6b3a; border:none;">
+                <i class="bi bi-info-circle me-2"></i>Location Details
+            </div>
+            <div class="card-body">
+                <table class="table table-sm table-borderless mb-0">
+                    <tr><td class="text-muted small">Landscape</td><td class="fw-semibold small">@Model.LandscapeType</td></tr>
+                    <tr><td class="text-muted small">Province</td><td class="fw-semibold small">@Model.Province</td></tr>
+                    <tr><td class="text-muted small">Region</td><td class="fw-semibold small">@Model.Region</td></tr>
+                    <tr><td class="text-muted small">Altitude</td><td class="fw-semibold small">@((int)Model.Altitude) meters</td></tr>
+                    <tr><td class="text-muted small">Road Condition</td><td class="fw-semibold small">@Model.RoadCondition</td></tr>
+                    <tr><td class="text-muted small">Crowd Level</td><td class="fw-semibold small">@Model.CrowdLevel</td></tr>
+                    <tr><td class="text-muted small">Best For</td><td class="fw-semibold small">@Model.BestFor</td></tr>
+                </table>
+            </div>
+        </div>
+
+        <a asp-action="Index" class="btn w-100" style="background:#1a6b3a; color:#fff;">
+            <i class="bi bi-grid me-2"></i>Back to All Locations
+        </a>
+    </div>
+</div>
+
+<!-- ── 12-MONTH WEATHER CALENDAR ───────────────────────────────────────── -->
+@if (monthlyWeathers.Any())
+{
+    <div class="card border-0 shadow-sm mb-4 mt-2">
+        <div class="card-header fw-bold" style="background:#e8f5e9; color:#1a6b3a; border:none;">
+            <i class="bi bi-calendar2-range me-2"></i>Year-Round Conditions — Monthly Calendar
+            <small class="fw-normal text-muted ms-2">Click a month to see details</small>
+        </div>
+        <div class="card-body p-3">
+            <div class="overflow-auto">
+            <div class="row g-2 flex-nowrap flex-md-wrap" style="min-width:900px;">
+                @foreach (var mw in monthlyWeathers)
+                {
+                    bool isHighlight = mw.Month == highlightMonth;
+                    string weatherIcon = mw.HasRain ? "bi-cloud-rain-fill" :
+                                         mw.IsCold && !mw.IsSunny ? "bi-snow" :
+                                         mw.IsCloudy ? "bi-cloud-fill" :
+                                         mw.IsSunny ? "bi-sun-fill" : "bi-cloud-sun-fill";
+                    string weatherIconColor = mw.HasRain ? "#0d6efd" :
+                                              mw.IsCold && !mw.IsSunny ? "#0dcaf0" :
+                                              mw.IsCloudy ? "#6c757d" :
+                                              mw.IsSunny ? "#ffc107" : "#20c997";
+                    <div class="col-6 col-sm-4 col-md-3 col-lg-2">
+                        <a href="@Url.Action("Detail","Location",new{id=Model.Id,month=mw.Month})"
+                           class="text-decoration-none">
+                            <div class="rounded p-2 text-center month-card @(isHighlight ? "month-card-active" : "")"
+                                 style="border:2px solid @(isHighlight ? "#1a6b3a" : "#e9ecef"); background:@(isHighlight ? "#e8f5e9" : "#fff"); transition:all .15s; cursor:pointer;">
+                                <div class="fw-bold small" style="color:@(isHighlight ? "#1a6b3a" : "#333");">@mw.MonthName.Substring(0,3)</div>
+                                <i class="bi @weatherIcon my-1 d-block" style="color:@weatherIconColor; font-size:1.3rem;"></i>
+                                <div class="fw-bold" style="font-size:.85rem; color:@(isHighlight ? "#1a6b3a" : "#555");">@mw.AvgTempC°C</div>
+                                <div class="mt-1">
+                                    @for (int s = 1; s <= 5; s++) {
+                                        <i class="bi @(s <= mw.RecommendedRating ? "bi-star-fill" : "bi-star")" style="color:#ffc107; font-size:.6rem;"></i>
+                                    }
+                                </div>
+                                <div class="mt-1" style="font-size:.65rem; color:@(mw.RoadOpen ? "#198754" : "#dc3545");">
+                                    <i class="bi @(mw.RoadOpen ? "bi-check-circle" : "bi-x-circle") me-1"></i>@(mw.RoadOpen ? "Open" : "Closed")
+                                </div>
+                                <div style="font-size:.6rem; color:#888; margin-top:2px;">@mw.CrowdLevel</div>
+                            </div>
+                        </a>
+                    </div>
+                }
+            </div>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ── AI WEATHER PREDICTION ─────────────────────────────────────────────── -->
+@{
+    var ai = ViewBag.AiPrediction as PakistanTourPlanner.Models.AiWeatherPrediction;
+    var selectedMonthName = new DateTime(2024, highlightMonth, 1).ToString("MMMM");
+}
+<div class="card border-0 shadow-sm mb-4" style="border:2px solid #7c3aed;">
+    <div class="card-header d-flex align-items-center justify-content-between" style="background:linear-gradient(135deg,#7c3aed,#a855f7); color:#fff; border:none;">
+        <span class="fw-bold"><i class="bi bi-stars me-2"></i>AI Weather Prediction — @selectedMonthName</span>
+        <div class="d-flex align-items-center gap-2">
+            @if (ai != null && ai.IsFromCache)
+            {
+                <span class="badge bg-white text-purple" style="color:#7c3aed; font-size:.7rem;">Cached</span>
+            }
+            <select id="aiMonthSelect" class="form-select form-select-sm" style="width:auto; background:rgba(255,255,255,.15); color:#fff; border:1px solid rgba(255,255,255,.4);">
+                @for (int m = 1; m <= 12; m++)
+                {
+                    var mn = new DateTime(2024, m, 1).ToString("MMMM");
+                    @if (m == highlightMonth)
+                    {
+                        <option value="@m" selected style="color:#333;">@mn</option>
+                    }
+                    else
+                    {
+                        <option value="@m" style="color:#333;">@mn</option>
+                    }
+                }
+            </select>
+        </div>
+    </div>
+    <div class="card-body" id="aiPredictionBody">
+        @if (ai == null || ai.HasError)
+        {
+            <div class="alert alert-warning mb-0">
+                <i class="bi bi-exclamation-triangle me-2"></i>
+                @if (ai?.HasError == true)
+                {
+                    <span>AI prediction unavailable: @ai.ErrorMessage</span>
+                }
+                else
+                {
+                    <span>AI prediction could not be loaded. Check your API key in appsettings.json.</span>
+                }
+            </div>
+        }
+        else
+        {
+            <!-- Summary headline -->
+            <div class="alert mb-3 py-2 fw-semibold" style="background:#f3e8ff; color:#6b21a8; border:none; font-size:1rem;">
+                <i class="bi bi-magic me-2"></i>@ai.Summary
+            </div>
+
+            <div class="row g-3">
+                <!-- Left: breakdown -->
+                <div class="col-12 col-md-8">
+                    <div class="row g-2">
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded h-100" style="background:#faf5ff;">
+                                <div class="small fw-bold text-purple mb-1" style="color:#7c3aed;"><i class="bi bi-thermometer-half me-1"></i>Temperature</div>
+                                <div class="small">@ai.TemperatureOutlook</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded h-100" style="background:#faf5ff;">
+                                <div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-cloud-rain me-1"></i>Precipitation</div>
+                                <div class="small">@ai.PrecipitationOutlook</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded h-100" style="background:#faf5ff;">
+                                <div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-car-front me-1"></i>Road Access</div>
+                                <div class="small">@ai.RoadAccessOutlook</div>
+                            </div>
+                        </div>
+                        <div class="col-sm-6">
+                            <div class="p-3 rounded h-100" style="background:#faf5ff;">
+                                <div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-people me-1"></i>Crowds</div>
+                                <div class="small">@ai.CrowdOutlook</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: rating + risk + packing -->
+                <div class="col-12 col-md-4">
+                    <div class="p-3 rounded text-center mb-2" style="background:#faf5ff;">
+                        <div class="fs-1 fw-bold" style="color:#7c3aed;">
+                            @string.Concat(Enumerable.Repeat("★", ai.PredictedRating))@string.Concat(Enumerable.Repeat("☆", 5 - ai.PredictedRating))
+                        </div>
+                        <div class="small text-muted">AI Visit Rating</div>
+                    </div>
+                    @{
+                        var riskBg = ai.RiskLevel switch { "High" => "#f8d7da", "Moderate" => "#fff3cd", _ => "#d4edda" };
+                        var riskFg = ai.RiskLevel switch { "High" => "#721c24", "Moderate" => "#856404", _ => "#155724" };
+                    }
+                    <div class="p-2 rounded text-center mb-2" style="background:@riskBg; color:@riskFg;">
+                        <i class="bi bi-shield-check me-1"></i><strong>@ai.RiskLevel Risk</strong>
+                    </div>
+                    @if (!string.IsNullOrEmpty(ai.PackingTips))
+                    {
+                        <div class="p-2 rounded" style="background:#faf5ff;">
+                            <div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-bag me-1"></i>Pack:</div>
+                            @foreach (var item in ai.PackingTips.Split(',').Select(s => s.Trim()).Where(s => s.Length > 0))
+                            {
+                                <span class="badge me-1 mb-1" style="background:#ede9fe; color:#6b21a8; font-size:.72rem;">@item</span>
+                            }
+                        </div>
+                    }
+                </div>
+            </div>
+
+            <!-- Travel recommendation -->
+            <div class="mt-3 p-3 rounded" style="background:#faf5ff; border-left:4px solid #7c3aed;">
+                <div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-compass me-1"></i>Travel Recommendation</div>
+                <p class="mb-0 small">@ai.TravelRecommendation</p>
+            </div>
+        }
+    </div>
+</div>
+
+@section Scripts {
+<script>
+    // AI prediction month switcher — fetch via AJAX, no full page reload
+    document.getElementById('aiMonthSelect')?.addEventListener('change', async function () {
+        const month = this.value;
+        const locationId = @Model.Id;
+        const body = document.getElementById('aiPredictionBody');
+        const header = this.closest('.card-header').querySelector('span');
+
+        body.innerHTML = `<div class="text-center py-4">
+            <div class="spinner-border" style="color:#7c3aed;"></div>
+            <div class="mt-2 text-muted small">AI is analyzing weather patterns…</div>
+        </div>`;
+
+        const monthName = this.options[this.selectedIndex].text;
+        header.innerHTML = `<i class="bi bi-stars me-2"></i>AI Weather Prediction — ${monthName}`;
+
+        try {
+            const resp = await fetch(`/Location/AiPredict?id=${locationId}&month=${month}`);
+            const ai = await resp.json();
+
+            if (ai.hasError) {
+                body.innerHTML = `<div class="alert alert-warning mb-0"><i class="bi bi-exclamation-triangle me-2"></i>${ai.errorMessage}</div>`;
+                return;
+            }
+
+            const stars = '★'.repeat(ai.predictedRating) + '☆'.repeat(5 - ai.predictedRating);
+            const riskBg = ai.riskLevel === 'High' ? '#f8d7da' : ai.riskLevel === 'Moderate' ? '#fff3cd' : '#d4edda';
+            const riskFg = ai.riskLevel === 'High' ? '#721c24' : ai.riskLevel === 'Moderate' ? '#856404' : '#155724';
+            const packingBadges = (ai.packingTips || '').split(',').filter(s=>s.trim()).map(s =>
+                `<span class="badge me-1 mb-1" style="background:#ede9fe;color:#6b21a8;font-size:.72rem;">${s.trim()}</span>`).join('');
+            const cacheTag = ai.isFromCache ? '<span class="badge bg-white ms-2" style="color:#7c3aed;font-size:.7rem;">Cached</span>' : '';
+
+            header.innerHTML = `<i class="bi bi-stars me-2"></i>AI Weather Prediction — ${monthName}${cacheTag}`;
+
+            body.innerHTML = `
+                <div class="alert mb-3 py-2 fw-semibold" style="background:#f3e8ff;color:#6b21a8;border:none;font-size:1rem;">
+                    <i class="bi bi-magic me-2"></i>${ai.summary}
+                </div>
+                <div class="row g-3">
+                    <div class="col-md-8">
+                        <div class="row g-2">
+                            <div class="col-sm-6"><div class="p-3 rounded h-100" style="background:#faf5ff;"><div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-thermometer-half me-1"></i>Temperature</div><div class="small">${ai.temperatureOutlook}</div></div></div>
+                            <div class="col-sm-6"><div class="p-3 rounded h-100" style="background:#faf5ff;"><div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-cloud-rain me-1"></i>Precipitation</div><div class="small">${ai.precipitationOutlook}</div></div></div>
+                            <div class="col-sm-6"><div class="p-3 rounded h-100" style="background:#faf5ff;"><div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-car-front me-1"></i>Road Access</div><div class="small">${ai.roadAccessOutlook}</div></div></div>
+                            <div class="col-sm-6"><div class="p-3 rounded h-100" style="background:#faf5ff;"><div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-people me-1"></i>Crowds</div><div class="small">${ai.crowdOutlook}</div></div></div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="p-3 rounded text-center mb-2" style="background:#faf5ff;">
+                            <div class="fs-1 fw-bold" style="color:#7c3aed;">${stars}</div>
+                            <div class="small text-muted">AI Visit Rating</div>
+                        </div>
+                        <div class="p-2 rounded text-center mb-2" style="background:${riskBg};color:${riskFg};">
+                            <i class="bi bi-shield-check me-1"></i><strong>${ai.riskLevel} Risk</strong>
+                        </div>
+                        <div class="p-2 rounded" style="background:#faf5ff;">
+                            <div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-bag me-1"></i>Pack:</div>
+                            ${packingBadges}
+                        </div>
+                    </div>
+                </div>
+                <div class="mt-3 p-3 rounded" style="background:#faf5ff;border-left:4px solid #7c3aed;">
+                    <div class="small fw-bold mb-1" style="color:#7c3aed;"><i class="bi bi-compass me-1"></i>Travel Recommendation</div>
+                    <p class="mb-0 small">${ai.travelRecommendation}</p>
+                </div>`;
+        } catch (e) {
+            body.innerHTML = `<div class="alert alert-danger mb-0">Failed to load AI prediction. ${e.message}</div>`;
+        }
+    });
+</script>
+<style>
+    .month-card:hover { border-color:#1a6b3a !important; background:#f0faf4 !important; transform:translateY(-2px); box-shadow:0 4px 12px rgba(26,107,58,.15); }
+    .month-card-active { box-shadow:0 4px 16px rgba(26,107,58,.25); }
+</style>
+<script>
+    const allItems   = Array.from(document.querySelectorAll('.carousel-item'));
+    const thumbItems = Array.from(document.querySelectorAll('.thumb-item'));
+    const carousel   = document.getElementById('mainCarousel');
+    const bsCarousel = new bootstrap.Carousel(carousel, { interval: false });
+
+    // --- Category filtering ---
+    document.querySelectorAll('#galleryTabs .nav-link').forEach(tab => {
+        tab.addEventListener('click', e => {
+            e.preventDefault();
+            document.querySelectorAll('#galleryTabs .nav-link').forEach(t => {
+                t.classList.remove('active');
+                t.style.background = '#f0f0f0';
+                t.style.color = '#333';
+            });
+            tab.classList.add('active');
+            tab.style.background = '#1a6b3a';
+            tab.style.color = '#fff';
+
+            const cat = tab.dataset.cat;
+            const visible = allItems.filter(item => cat === 'all' || item.dataset.cat === cat);
+            const hidden  = allItems.filter(item => cat !== 'all' && item.dataset.cat !== cat);
+
+            hidden.forEach(i  => { i.classList.remove('active'); i.style.display = 'none'; });
+            visible.forEach((i, idx) => {
+                i.style.display = '';
+                i.classList.toggle('active', idx === 0);
+            });
+
+            // sync thumbnails
+            thumbItems.forEach(th => {
+                th.style.display = (cat === 'all' || th.dataset.cat === cat) ? '' : 'none';
+            });
+            updateThumbHighlight(parseInt(visible[0]?.dataset.index ?? 0));
+        });
+    });
+
+    // --- Thumbnail click ---
+    window.goToSlide = function(index) {
+        const target = allItems.find(i => parseInt(i.dataset.index) === index);
+        if (!target || target.style.display === 'none') return;
+        allItems.forEach(i => i.classList.remove('active'));
+        target.classList.add('active');
+        updateThumbHighlight(index);
+    };
+
+    // --- Sync thumbs on carousel slide ---
+    carousel.addEventListener('slid.bs.carousel', () => {
+        const active = carousel.querySelector('.carousel-item.active');
+        if (active) updateThumbHighlight(parseInt(active.dataset.index));
+    });
+
+    function updateThumbHighlight(index) {
+        thumbItems.forEach(th => {
+            const isActive = parseInt(th.dataset.index) === index;
+            th.style.borderColor = isActive ? '#1a6b3a' : 'transparent';
+            if (isActive) th.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        });
+    }
+</script>
+}
